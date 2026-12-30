@@ -100,8 +100,6 @@ export class PolicyProxy {
     return this.blocked.some((entry) => entry.host === host && entry.at >= since);
   }
 
-
-
   private track(socket: Duplex) {
     this.sockets.add(socket);
     socket.once("close", () => this.sockets.delete(socket));

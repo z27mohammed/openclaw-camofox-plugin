@@ -179,7 +179,12 @@ async function navigate(
       const download = tab.downloads[downloadsBefore] ?? (await tab.page.waitForEvent("download"));
       return { download: await saveDownload(ctx, tab, download) };
     }
-    throw error;
+    // Over BiDi, Playwright sometimes takes the page's own redirect for a second navigation.
+    const next = /interrupted by another navigation to "([^"]+)"/.exec(String(error))?.[1];
+    if (!next) {
+      throw error;
+    }
+    await tab.raceDialog(tab.page.waitForURL(next, { timeout, waitUntil: "domcontentloaded" }));
   }
   throwIfNavigationBlocked(tab);
   if (tab.unreachable) {
