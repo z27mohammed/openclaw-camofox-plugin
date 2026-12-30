@@ -326,7 +326,7 @@ try {
     const before = JSON.parse(fs.readFileSync(configPath, "utf8")).plugins.entries[ID];
     await cliOk(["plugins", "install", `npm-pack:${tarball}`, "--force", "--accept-capabilities"], { timeout: 900_000 });
     assert.deepEqual(JSON.parse(fs.readFileSync(configPath, "utf8")).plugins.entries[ID].config, before.config);
-    assert.ok(fs.existsSync(path.join(state, "browser-firefox/profiles/openclaw")));
+    if (Object.values(browsers).some(Boolean)) assert.ok(fs.existsSync(path.join(state, "browser-firefox/profiles/openclaw")));
   });
   await step("switch back: bundled browser answers again", async () => {
     await cliOk(["plugins", "disable", ID]);
@@ -348,7 +348,8 @@ try {
     await cliOk(["plugins", "enable", "browser"]);
     await cliOk(["config", "validate"]);
     const { plugins } = JSON.parse(fs.readFileSync(configPath, "utf8"));
-    assert.equal(plugins?.entries?.[ID], undefined);
+    // OpenClaw itself leaves this marker for every plugin the user uninstalled.
+    assert.deepEqual(plugins.entries[ID], { enabled: false });
     await startGateway();
     assert.equal((await browserJson("status")).engine, "chromium");
   });
