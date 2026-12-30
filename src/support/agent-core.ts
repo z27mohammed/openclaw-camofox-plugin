@@ -1,0 +1,1 @@
+export type { AgentToolResult } from "openclaw/plugin-sdk/tool-results";
