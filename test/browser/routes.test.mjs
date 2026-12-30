@@ -483,6 +483,19 @@ for (const [kind, executablePath] of Object.entries(BROWSERS)) {
       assert.match(await text(), /Signed in as ada/);
     });
 
+    test("a slow launch does not use up the request's time", async () => {
+      await ok("POST", "/stop");
+      const browser = browserFor(findProfile(resolveConfig()));
+      const launch = browser.launch;
+      browser.launch = async function (headless) {
+        await delay(9_000);
+        await launch.call(this, headless);
+      };
+      const opened = await call("POST", "/tabs/open", { url: `${site.url}/` }, { timeoutMs: 8_000 });
+      delete browser.launch;
+      assert.equal(opened.status, 200, JSON.stringify(opened.body));
+    });
+
     test("a crash is recovered: same tab id, still logged in, no leftover process", async () => {
       await goto("/account");
       await delay(2_500); // cookies are saved shortly after a page load

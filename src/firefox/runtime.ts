@@ -105,16 +105,30 @@ export async function dispatch(request: DispatchRequest): Promise<RouteResponse>
       control.noteInput(profile.name, connId);
     }
   }
+  const browser = browserFor(profile);
   const deadline = new AbortController();
-  const timer =
-    request.timeoutMs &&
-    setTimeout(
-      () =>
-        deadline.abort(
-          new Error(`browser ${request.method} ${path} timed out after ${request.timeoutMs}ms`),
-        ),
-      request.timeoutMs,
+  const began = Date.now();
+  let settled = false;
+  let timer: NodeJS.Timeout | undefined;
+  // Launching has its own limit and can take a minute on a small server, so the clock starts after it.
+  const checkDeadline = () => {
+    if (settled || !request.timeoutMs) {
+      return;
+    }
+    if (browser.launching) {
+      void browser.launching.then(checkDeadline, checkDeadline);
+      return;
+    }
+    const left = Math.max(began, browser.startedAt) + request.timeoutMs - Date.now();
+    if (left > 0) {
+      timer = setTimeout(checkDeadline, left);
+      return;
+    }
+    deadline.abort(
+      new Error(`browser ${request.method} ${path} timed out after ${request.timeoutMs}ms`),
     );
+  };
+  checkDeadline();
   const signal = AbortSignal.any(
     request.signal ? [request.signal, deadline.signal] : [deadline.signal],
   );
@@ -122,7 +136,7 @@ export async function dispatch(request: DispatchRequest): Promise<RouteResponse>
     const work = runRoute({
       config,
       profile,
-      browser: browserFor(profile),
+      browser,
       control,
       policy: resolveSsrfPolicy(config.root),
       browserFor,
@@ -137,6 +151,7 @@ export async function dispatch(request: DispatchRequest): Promise<RouteResponse>
     work.catch(() => {});
     return await Promise.race([work, rejectOnAbort(signal)]);
   } finally {
+    settled = true;
     clearTimeout(timer);
   }
 }

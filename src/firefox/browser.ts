@@ -97,6 +97,11 @@ export class FirefoxBrowser {
     return this.context !== undefined;
   }
 
+  /** Set while the browser is launching. */
+  get launching(): Promise<void> | undefined {
+    return this.starting;
+  }
+
   get browserContext(): BrowserContext {
     if (!this.context) {
       throw new BrowserProfileUnavailableError("browser not running");
