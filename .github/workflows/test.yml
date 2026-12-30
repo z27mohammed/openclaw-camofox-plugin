@@ -1,0 +1,70 @@
+name: test
+
+on:
+  push:
+    branches: [main, plugin]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * *" # daily, so an OpenClaw release that breaks us shows up within a day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        openclaw: ["2026.12.18", "2026.12.23", latest] # minimum, built against, newest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: npm run build
+      - name: Use OpenClaw ${{ matrix.openclaw }}
+        run: |
+          npm install -g openclaw@${{ matrix.openclaw }} --no-audit --no-fund
+          npm install --no-save --ignore-scripts --legacy-peer-deps openclaw@${{ matrix.openclaw }}
+          openclaw --version
+      - run: npm test
+      - name: Let Firefox use its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Cache the pinned browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/browsers
+          key: browsers-${{ hashFiles('src/firefox/install.ts') }}
+      - name: Install the pinned browsers
+        run: |
+          node --input-type=module -e '
+            import { installPinned, PINS } from "./dist/firefox/install.js";
+            for (const kind of ["camoufox", "firefox"])
+              console.log(await installPinned(PINS[kind]["linux-x64"], `${process.env.HOME}/browsers/${kind}`));'
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-3-0t64 libasound2t64 libdbus-glib-1-2 libxt6t64
+      - name: Browser and end-to-end tests
+        env:
+          CAMOUFOX_BIN: /home/runner/browsers/camoufox/camoufox-bin
+          FIREFOX_BIN: /home/runner/browsers/firefox/firefox/firefox
+        run: |
+          npm run test:browser
+          npm pack
+          npm run test:e2e -- "$(ls openclaw-camofox-plugin-*.tgz)"
+
+  vendored-files:
+    runs-on: ubuntu-24.04
+    continue-on-error: true # drift is a prompt to re-vendor, not a failure
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          tag="v$(npm view openclaw version)"
+          git clone -q --depth 1 --branch "$tag" https://github.com/openclaw/openclaw /tmp/openclaw
+          node scripts/vendor.mjs /tmp/openclaw --check
