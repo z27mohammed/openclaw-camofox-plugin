@@ -221,8 +221,8 @@ export async function stopRuntime(): Promise<void> {
   closed = true;
   clearInterval(sweeper);
   stopScreencasts();
-  // The Gateway gives a plugin five seconds to clean up.
-  await Promise.allSettled([...browsers.values()].map((browser) => browser.stop(4_500)));
+  // All plugins share five seconds to stop when one is reloaded; leave the others half of it.
+  await Promise.allSettled([...browsers.values()].map((browser) => browser.stop(2_500)));
   browsers.clear();
 }
 
