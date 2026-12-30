@@ -15,9 +15,17 @@ fs.writeFileSync(process.env.OPENCLAW_CONFIG_PATH, "{}");
 const { setRuntimeConfigSnapshot } = await import("openclaw/plugin-sdk/runtime-config-snapshot");
 const { dispatch, stopRuntime, startRuntime, browserFor } = await import("../../dist/firefox/runtime.js");
 const { resolveConfig, findProfile } = await import("../../dist/firefox/config.js");
+const { PolicyProxy } = await import("../../dist/firefox/policy-proxy.js");
 const { findBrowserPids } = await import("../../dist/firefox/processes.js");
 const { DEFAULT_UPLOAD_DIR } = await import("../../dist/bundled/browser/paths.js");
 const { startPrivateServer, startSite } = await import("../site.mjs");
+
+const contacted = new Set();
+const connect = PolicyProxy.prototype.connect;
+PolicyProxy.prototype.connect = function (host, port) {
+  contacted.add(host);
+  return connect.call(this, host, port);
+};
 
 const BROWSERS = { camoufox: process.env.CAMOUFOX_BIN, firefox: process.env.FIREFOX_BIN };
 
@@ -383,7 +391,10 @@ for (const [kind, executablePath] of Object.entries(BROWSERS)) {
       const redirect = await call("POST", "/navigate", { url: `${site.url}/redirect-private` });
       assert.equal(redirect.status, 400, JSON.stringify(redirect.body));
       assert.equal(redirect.body.reason, "navigation_blocked");
-      await ok("POST", "/navigate", { url: `${site.url}/redirect-ok` });
+      // Repeated, because Playwright's BiDi client reports a redirect as an interruption now and then.
+      for (let i = 0; i < 10; i += 1) {
+        assert.equal((await ok("POST", "/navigate", { url: `${site.url}/redirect-ok` })).url, `${site.url}/`);
+      }
       assert.deepEqual(secret.hits, []);
       const gone = await startSite();
       await gone.close();
@@ -485,11 +496,39 @@ for (const [kind, executablePath] of Object.entries(BROWSERS)) {
       assert.equal((await findBrowserPids(userDataDir)).length, 1);
     });
 
+    test("stock Firefox's control port refuses a second client", { skip: kind !== "firefox" }, async () => {
+      await ok("POST", "/start");
+      const { userDataDir } = await ok("GET", "/");
+      const { ws_host: host, ws_port: port } = JSON.parse(fs.readFileSync(path.join(userDataDir, "WebDriverBiDiServer.json"), "utf8"));
+      assert.equal(host, "127.0.0.1");
+      const socket = new WebSocket(`ws://${host}:${port}/session`);
+      await new Promise((resolve, reject) => {
+        socket.onopen = resolve;
+        socket.onerror = () => reject(new Error("no connection"));
+      });
+      const send = (id, method, params) =>
+        new Promise((resolve) => {
+          socket.onmessage = ({ data }) => resolve(JSON.parse(data));
+          socket.send(JSON.stringify({ id, method, params }));
+        });
+      const session = await send(1, "session.new", { capabilities: {} });
+      const cookies = await send(2, "storage.getCookies", {});
+      const tree = await send(3, "browsingContext.getTree", {});
+      socket.close();
+      for (const reply of [session, cookies, tree]) assert.equal(reply.type, "error", JSON.stringify(reply));
+    });
+
+    test("the browser contacts nobody on its own", async () => {
+      await delay(5_000);
+      const strangers = [...contacted].filter((host) => !/^[\d.:[\]]+$|^localhost$/.test(host));
+      assert.deepEqual(strangers, []);
+    });
+
     test("private files are private", async () => {
       if (process.platform === "win32") return;
       const browser = browserFor(findProfile(resolveConfig()));
       assert.equal(fs.statSync(browser.userDataDir).mode & 0o077, 0);
-      assert.equal(fs.statSync(path.join(browser.userDataDir, "openclaw-session-cookies.json")).mode & 0o077, 0);
+      assert.equal(fs.statSync(path.join(browser.userDataDir, "openclaw-cookies.json")).mode & 0o077, 0);
     });
 
     test("stopping the plugin leaves no process behind", async () => {

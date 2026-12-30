@@ -74,7 +74,6 @@ These answer "not supported on Firefox" instead of doing something else:
 - Attaching to your running Chrome (`user` and `chrome` profiles, `cdpUrl`), the Chrome extension, Chrome cookie import
 - `requestLogin` (use the panel), `judge`, browser dashboards, sandbox browsers, browser nodes
 - `emulate` with `device`, `timezoneId` or `locale`; tab muting; granting camera or microphone access
-- `set credentials` on stock Firefox
 
 And these differ:
 
@@ -95,7 +94,8 @@ And these differ:
 - The proxy needs a random password. Camoufox is controlled over a pipe, with no port. Stock Firefox is controlled over
   a random loopback port that has no password of its own; it accepts one client, which is the Gateway. On a machine
   with untrusted local users, use Camoufox.
-- Session cookies are kept in the profile directory so logins survive a restart. Files there are readable only by you.
+- A copy of the cookies is kept in the profile directory so logins survive a restart or crash. Files there are readable
+  only by you.
 - No telemetry. Browsers are downloaded only by `openclaw browser install`, from a pinned URL with a fixed SHA-256.
 
 ## Switch back to the bundled browser
