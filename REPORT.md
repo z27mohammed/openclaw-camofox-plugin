@@ -91,7 +91,7 @@ All on headless Debian 12 in a container, with its own config, port and profile.
 | Check | OpenClaw 2026.12.23 (latest) | 2026.12.18 (minimum) |
 | ----- | ---------------------------- | -------------------- |
 | Unit tests | 15 of 15 | 15 of 15 |
-| Every browser route, Camoufox and Firefox | 65 of 65 | not run separately |
+| Every browser route, Camoufox and Firefox | 65 of 65 | 65 of 65 (in CI) |
 | Install, `config validate`, `openclaw doctor` | pass | pass |
 | Agent run on Camoufox | pass, 21 model turns | pass, 21 model turns |
 | Agent run on Firefox | pass, 21 model turns | pass, 21 model turns |
@@ -100,6 +100,9 @@ All on headless Debian 12 in a container, with its own config, port and profile.
 | No password, cookie or token in the Gateway log | pass | pass |
 | README steps with the real pinned downloads of both browsers | pass | not run |
 | Update, switch back to bundled, switch again, uninstall | pass | pass |
+
+**CI:** the first [GitHub run](https://github.com/z27mohammed/openclaw-camofox-plugin/actions/runs/52821723600) passed on OpenClaw
+2026.12.18, 2026.12.23 and `latest`, with both browsers.
 
 **The agent run** goes through the normal agent loop and `browser` tool: log in to a local site, fill and send a form,
 upload, download, two named tabs, screenshot, a blocked private address and an unsupported action.
@@ -134,7 +137,6 @@ Gateway restart. Ten reloads in a row afterwards worked, and so did the repeated
 ## Not tested
 
 - macOS and Windows with a real browser. Only the unit tests ran on Windows.
-- The CI workflow itself. It runs for the first time after the push.
 - A real language model. The agent runs use OpenClaw's real agent loop with a scripted model, so they repeat exactly.
 - Bot-check results against real sites, and Camoufox on arm64.
 - Installing from npm or ClawHub, because nothing is published.
@@ -143,4 +145,5 @@ Gateway restart. Ten reloads in a row afterwards worked, and so did the repeated
 
 Version 0.1.0 is ready to pack. Nothing has been published to npm or ClawHub.
 
-Push: pending.
+The code is on the `plugin` branch: https://github.com/z27mohammed/openclaw-camofox-plugin/tree/plugin. The repo was renamed
+from `openclaw-camofox-engine`. `main` still holds the old mod.
