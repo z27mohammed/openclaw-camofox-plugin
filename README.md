@@ -11,11 +11,14 @@ Needs OpenClaw **2026.12.18** or newer. Tested with 2026.12.18 and 2026.12.23 on
 ## Setup
 
 ```sh
-openclaw plugins install npm-pack:./openclaw-camofox-plugin-0.1.0.tgz --force --accept-capabilities
+openclaw plugins install clawhub:openclaw-camofox-plugin --force --accept-capabilities
 openclaw config set plugins.entries.browser.enabled false   # turn the bundled browser off
 openclaw browser install camoufox                           # 663 MB; shows the source and asks first
 openclaw gateway restart
 ```
+
+To install from a checkout instead, run `npm ci --ignore-scripts --legacy-peer-deps && npm pack` and use
+`npm-pack:./openclaw-camofox-plugin-0.1.0.tgz` in the first command.
 
 That is the whole configuration. Check it with `openclaw browser start` and then `openclaw browser doctor --deep`.
 

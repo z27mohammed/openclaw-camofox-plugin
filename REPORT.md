@@ -145,5 +145,5 @@ Gateway restart. Ten reloads in a row afterwards worked, and so did the repeated
 
 Version 0.1.0 is ready to pack. Nothing has been published to npm or ClawHub.
 
-The code is on the `plugin` branch: https://github.com/z27mohammed/openclaw-camofox-plugin/tree/plugin. The repo was renamed
-from `openclaw-camofox-engine`. `main` still holds the old mod.
+The code is on `main`: https://github.com/z27mohammed/openclaw-camofox-plugin. The repo was renamed from
+`openclaw-camofox-engine`. The old mod is still in the history at `16a2ded`.
