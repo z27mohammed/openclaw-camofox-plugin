@@ -17,7 +17,7 @@ openclaw browser install camoufox                           # 663 MB; shows the 
 openclaw gateway restart
 ```
 
-That is the whole configuration. Check it with `openclaw browser doctor --deep`.
+That is the whole configuration. Check it with `openclaw browser start` and then `openclaw browser doctor --deep`.
 
 `--accept-capabilities` agrees to what the plugin declares (the `browser` tool). Leave it out to be asked. If you set
 `plugins.allow`, add `openclaw-camofox-plugin` to it.
@@ -77,6 +77,7 @@ These answer "not supported on Firefox" instead of doing something else:
 
 And these differ:
 
+- Failed resource loads (404s) are not in `console`. Use `requests`.
 - PDFs from Camoufox are page images, so their text cannot be selected. Stock Firefox prints real PDFs.
 - Meeting plugins that join calls through the browser tool need Chrome.
 - Camoufox builds its fingerprint once per profile and keeps it. `openclaw browser reset-profile` makes a new one.
@@ -92,8 +93,8 @@ And these differ:
   ```
 
 - The proxy needs a random password. Camoufox is controlled over a pipe, with no port. Stock Firefox is controlled over
-  a random loopback port that has no password of its own; it accepts one client, which is the Gateway. On a machine
-  with untrusted local users, use Camoufox.
+  a random loopback port that has no password of its own; it refuses a second client while the Gateway is connected.
+  On a machine with untrusted local users, use Camoufox.
 - A copy of the cookies is kept in the profile directory so logins survive a restart or crash. Files there are readable
   only by you.
 - No telemetry. Browsers are downloaded only by `openclaw browser install`, from a pinned URL with a fixed SHA-256.
