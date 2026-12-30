@@ -1,6 +1,6 @@
 {
   "name": "openclaw-camofox-plugin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Replaces OpenClaw's bundled browser with Camoufox or stock Firefox",
   "license": "MIT",
   "author": "z27mohammed",
@@ -9,9 +9,24 @@
     "type": "git",
     "url": "git+https://github.com/z27mohammed/openclaw-camofox-plugin.git"
   },
-  "keywords": ["openclaw", "openclaw-plugin", "camoufox", "firefox", "browser"],
-  "engines": { "node": ">=24.16.0" },
-  "files": ["dist", "skills", "openclaw.plugin.json", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"],
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "camoufox",
+    "firefox",
+    "browser"
+  ],
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "openclaw.plugin.json",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
     "test": "node --test test/unit/*.test.mjs",
@@ -29,7 +44,9 @@
     "openclaw": ">=2026.12.18"
   },
   "peerDependenciesMeta": {
-    "openclaw": { "optional": true }
+    "openclaw": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "24.19.5",
@@ -38,7 +55,9 @@
     "typescript": "7.1.2"
   },
   "openclaw": {
-    "extensions": ["./dist/index.js"],
+    "extensions": [
+      "./dist/index.js"
+    ],
     "compat": {
       "pluginApi": ">=2026.12.18",
       "minGatewayVersion": "2026.12.18"

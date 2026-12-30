@@ -25,8 +25,7 @@ A normal OpenClaw plugin replaces the bundled browser with Firefox. No OpenClaw 
 ## How to try it
 
 ```sh
-npm ci --ignore-scripts --legacy-peer-deps && npm pack
-openclaw plugins install npm-pack:./openclaw-camofox-plugin-0.1.0.tgz --force --accept-capabilities
+openclaw plugins install clawhub:@z27mohammed/openclaw-camofox-plugin --force --accept-capabilities
 openclaw config set plugins.entries.browser.enabled false
 openclaw browser install camoufox
 openclaw gateway restart
@@ -139,11 +138,12 @@ Gateway restart. Ten reloads in a row afterwards worked, and so did the repeated
 - macOS and Windows with a real browser. Only the unit tests ran on Windows.
 - A real language model. The agent runs use OpenClaw's real agent loop with a scripted model, so they repeat exactly.
 - Bot-check results against real sites, and Camoufox on arm64.
-- Installing from npm or ClawHub, because nothing is published.
 
 ## Release
 
-Version 0.1.0 is ready to pack. Nothing has been published to npm or ClawHub.
+Published on ClawHub: https://clawhub.ai/z27mohammed/plugins/openclaw-camofox-plugin. Its security scan of 0.1.0 was clean, and a
+clean OpenClaw 2026.12.23 installed it from there with files identical to the tested package. 0.1.1 only corrects the
+install command in the README. Nothing is on npm.
 
 The code is on `main`: https://github.com/z27mohammed/openclaw-camofox-plugin. The repo was renamed from
 `openclaw-camofox-engine`. The old mod is still in the history at `16a2ded`.
