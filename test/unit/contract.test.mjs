@@ -17,14 +17,19 @@ const { createBrowserToolDefinition } = await import(pathToFileURL(path.join(bun
 
 const ours = createBrowserTool({ config: {} });
 const bundled = createBrowserToolDefinition({}, () => ({})).metadata;
-const plain = (value) => JSON.parse(JSON.stringify(value));
+const { version } = JSON.parse(fs.readFileSync(path.join(openclaw, "package.json"), "utf8"));
+const { openclaw: { build } } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+// Releases before the one the tool was copied from may word a parameter differently.
+const older = version < build.openclawVersion;
+const plain = (value) => JSON.parse(JSON.stringify(value, (key, entry) => (older && key === "description" && typeof entry === "string" ? undefined : entry)));
 
 test("same tool name, parameters and output schema as the bundled tool", () => {
   assert.equal(ours.name, bundled.name);
   const [mine, theirs] = [plain(ours.parameters), plain(bundled.parameters)];
   // Actions Firefox cannot do are not offered; everything else must match exactly.
   const missing = theirs.properties.action.enum.filter((action) => !mine.properties.action.enum.includes(action));
-  assert.deepEqual(missing.sort(), ["importprofile", "requestLogin"]);
+  const unsupported = ["importprofile", "requestLogin"].filter((action) => theirs.properties.action.enum.includes(action));
+  assert.deepEqual(missing.sort(), unsupported);
   delete mine.properties.action;
   delete theirs.properties.action;
   assert.deepEqual(mine, theirs);
