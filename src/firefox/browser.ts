@@ -1,4 +1,4 @@
-// One Firefox process per profile: launch, tabs, crash recovery, session cookies, shutdown.
+// One Firefox process per profile: launch, tabs, crash recovery, cookies, shutdown.
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -188,7 +188,7 @@ export class FirefoxBrowser {
           ? { env: { ...process.env, ...fingerprint.env }, viewport: fingerprint.viewport }
           : { channel: "moz-firefox", viewport: { width: 1280, height: 720 } }),
       });
-      await this.restoreSessionCookies(context);
+      await this.restoreCookies(context);
     } catch (error) {
       await context?.close().catch(() => {});
       await killBrowser(this.userDataDir, 1_000);
@@ -254,7 +254,8 @@ export class FirefoxBrowser {
     }
   }
 
-  async stop(): Promise<boolean> {
+  /** Closes within about `budgetMs`, by force if Firefox does not go on its own. */
+  async stop(budgetMs = 13_000): Promise<boolean> {
     await this.starting?.catch(() => {});
     const context = this.context;
     if (!context) {
@@ -262,12 +263,10 @@ export class FirefoxBrowser {
     }
     this.stopping ??= (async () => {
       try {
-        await this.saveSessionCookies();
-        await Promise.race([
-          context.close(),
-          new Promise((resolve) => setTimeout(resolve, 10_000).unref()),
-        ]);
-        await killBrowser(this.userDataDir, 3_000);
+        const limit = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms).unref());
+        await Promise.race([this.saveCookies(), limit(budgetMs * 0.2)]);
+        await Promise.race([context.close(), limit(budgetMs * 0.55)]);
+        await killBrowser(this.userDataDir, budgetMs * 0.1);
         await this.onClosed(context);
         this.lost = [];
         this.lastTargetId = undefined;
@@ -279,22 +278,23 @@ export class FirefoxBrowser {
     return await this.stopping;
   }
 
-  // --- session cookies: Firefox drops them on exit, which would log the agent out on every restart ---
+  // --- cookies: Firefox drops session cookies on exit and may lose recent ones when killed, and either
+  // would log the agent out. Keep a copy and put it back on start.
 
   private get cookieFile(): string {
-    return path.join(this.userDataDir, "openclaw-session-cookies.json");
+    return path.join(this.userDataDir, "openclaw-cookies.json");
   }
 
-  private async restoreSessionCookies(context: BrowserContext) {
+  private async restoreCookies(context: BrowserContext) {
     const saved = await fs.readFile(this.cookieFile, "utf8").then(JSON.parse, () => []);
     if (Array.isArray(saved) && saved.length) {
       await context
         .addCookies(saved)
-        .catch(() => logger.warn("could not restore the saved session cookies"));
+        .catch(() => logger.warn("could not restore the saved cookies"));
     }
   }
 
-  private async saveSessionCookies() {
+  private async saveCookies() {
     clearTimeout(this.cookieTimer);
     const context = this.context;
     if (!context) {
@@ -304,21 +304,20 @@ export class FirefoxBrowser {
     if (!cookies) {
       return;
     }
-    const session = JSON.stringify(cookies.filter((cookie) => cookie.expires === -1));
     this.cookieWrite = this.cookieWrite
       .then(async () => {
         const partial = `${this.cookieFile}.partial`;
-        await fs.writeFile(partial, session, { mode: 0o600 });
+        await fs.writeFile(partial, JSON.stringify(cookies), { mode: 0o600 });
         await fs.rename(partial, this.cookieFile);
       })
-      .catch(() => logger.warn("could not save session cookies"));
+      .catch(() => logger.warn("could not save cookies"));
     await this.cookieWrite;
   }
 
   /** Call after anything that may have changed cookies. Debounced, so a crash loses seconds at most. */
   touchCookies() {
     clearTimeout(this.cookieTimer);
-    this.cookieTimer = setTimeout(() => void this.saveSessionCookies(), COOKIE_SAVE_DELAY_MS).unref();
+    this.cookieTimer = setTimeout(() => void this.saveCookies(), COOKIE_SAVE_DELAY_MS).unref();
   }
 
   // --- tabs ---

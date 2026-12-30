@@ -57,7 +57,7 @@ export default definePluginEntry({
   id: "openclaw-camofox-plugin",
   name: "Firefox Browser",
   description: "Replaces the bundled browser with Camoufox or stock Firefox",
-  // browser.* is read per request, so edits apply without a restart.
-  reload: { hotPrefixes: ["browser"] },
+  // Both are read on every request, so edits apply at once and need no plugin or Gateway restart.
+  reload: { noopPrefixes: ["browser", "plugins.entries.openclaw-camofox-plugin.config"] },
   register,
 });
