@@ -1,0 +1,46 @@
+{
+  "id": "openclaw-camofox-plugin",
+  "name": "Firefox Browser",
+  "description": "Replaces the bundled browser with Camoufox or stock Firefox",
+  "categories": ["web"],
+  "activation": { "onStartup": true, "onConfigPaths": ["browser"] },
+  "contracts": { "tools": ["browser"] },
+  "toolMetadata": { "browser": { "readOnlyActions": ["snapshot", "text"] } },
+  "cliCommands": [
+    {
+      "name": "browser",
+      "description": "Manage OpenClaw's dedicated browser (Camoufox/Firefox)",
+      "hasSubcommands": true
+    }
+  ],
+  "commandAliases": [{ "name": "browser" }],
+  "skills": ["./skills"],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "browser": {
+        "type": "string",
+        "enum": ["camoufox", "firefox"],
+        "description": "Browser for every profile. Default: camoufox."
+      },
+      "executablePath": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Use this browser binary instead of the installed one."
+      },
+      "profiles": {
+        "type": "object",
+        "description": "Overrides by browser profile name.",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "browser": { "type": "string", "enum": ["camoufox", "firefox"] },
+            "executablePath": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    }
+  }
+}
