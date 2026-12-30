@@ -30,7 +30,7 @@ async function withGateway(kind, run) {
   const config = {
     gateway: { mode: "local", port, bind: "loopback", auth: { mode: "token", token: TOKEN } },
     tools: { profile: "full" },
-    browser: { ssrfPolicy: { allowedHostnames: ["127.0.0.1"] }, ...(bundled ? { executablePath: process.env.CHROMIUM_BIN, noSandbox: true } : {}) },
+    browser: { ssrfPolicy: { allowedHostnames: ["127.0.0.1"] }, ...(bundled ? { executablePath: process.env.CHROMIUM_BIN, noSandbox: true, headless: true, localLaunchTimeoutMs: 120_000, localCdpReadyTimeoutMs: 120_000 } : {}) },
   };
   fs.writeFileSync(configPath, JSON.stringify(config), { mode: 0o600 });
   if (!bundled) {
@@ -55,11 +55,25 @@ async function withGateway(kind, run) {
         await delay(1_000);
         continue;
       }
-      return body.ok ? body.result : { error: body.error?.message ?? JSON.stringify(body) };
+      if (body.ok) return body.result;
+      // The HTTP reply hides the reason; the agent would see it, and so does the log.
+      const reason = fs.readFileSync(path.join(state, "gateway.log"), "utf8").split(/tools-invoke\]? tool execution failed: |tools-invoke: tool execution failed: /).slice(1).at(-1);
+      return { error: reason?.split(/\n\d{4}-/)[0].trim() ?? body.error?.message ?? JSON.stringify(body) };
     }
   };
   try {
+    // Cold starts can time out on a slow machine; that is not what this compares.
+    for (let i = 0; i < 10; i += 1) {
+      const started = await invoke({ action: "start", timeoutMs: 120_000 });
+      const warm = started.error ? started : await invoke({ action: "open", targetUrl: `${site.url}/`, timeoutMs: 60_000 });
+      if (!warm.error) break;
+    }
+    for (const tab of (await invoke({ action: "tabs" })).details?.tabs ?? []) await invoke({ action: "close", targetId: tab.targetId });
     return await run(invoke);
+  } catch (error) {
+    const lines = fs.readFileSync(path.join(state, "gateway.log"), "utf8").split("\n").filter((line) => /browser|tool/i.test(line));
+    console.error(`${kind} gateway log:\n${lines.slice(-15).join("\n")}`);
+    throw error;
   } finally {
     const exited = new Promise((resolve) => gateway.once("exit", resolve));
     gateway.kill("SIGTERM");
@@ -79,7 +93,7 @@ const normalize = (text) =>
   text
     .replaceAll(site.url, "SITE")
     .replace(/\[ref=[^\]]+\]/g, "[ref]")
-    .replace(/"(targetId|tabId|suggestedTargetId)": "[^"]+"/g, '"$1": "ID"')
+    .replace(/"(targetId|tabId|suggestedTargetId|openedAt|closedAt)":( ?)"[^"]+"/g, '"$1":$2"ID"')
     .replace(/<<<[^>]*>>>/g, "<<<boundary>>>")
     .replace(/id="[^"]+"/g, 'id="X"')
     .replace(/[\w/.-]*\/(downloads|media)\/[\w/.() -]+/g, "PATH");
@@ -94,10 +108,11 @@ async function scenario(invoke) {
   };
   const go = (route) => ({ action: "navigate", targetUrl: `${site.url}${route}` });
   await call("open", { action: "open", targetUrl: `${site.url}/form`, label: "t" });
-  const form = await call("snapshot form", { action: "snapshot" });
+  let form = await call("snapshot form", { action: "snapshot" });
   await call("snapshot efficient", { action: "snapshot", mode: "efficient" });
   await call("snapshot query", { action: "snapshot", query: "email" });
   await call("snapshot aria format", { action: "snapshot", snapshotFormat: "aria" });
+  form = await call("snapshot again", { action: "snapshot" }); // only the newest snapshot's refs are valid
   await call("type", { action: "act", kind: "type", ref: ref(form, /"Name"/), text: "Ada" });
   await call("select", { action: "act", kind: "select", ref: ref(form, /"Color"/), values: ["green"] });
   await call("fill", { action: "act", kind: "fill", fields: [{ ref: ref(form, /"Agree"/), type: "checkbox", value: true }] });
@@ -128,7 +143,7 @@ async function scenario(invoke) {
 
 const bundled = await withGateway("chromium", scenario);
 let worst = 0;
-for (const kind of ["camoufox", "firefox"]) {
+for (const kind of (process.env.ONLY ?? "camoufox,firefox").split(",")) {
   if (!process.env[`${kind.toUpperCase()}_BIN`]) continue;
   const ours = await withGateway(kind, scenario);
   console.log(`\n## ${kind} compared with the bundled browser on Chromium\n\n| Call | Text | Detail fields |\n| --- | --- | --- |`);

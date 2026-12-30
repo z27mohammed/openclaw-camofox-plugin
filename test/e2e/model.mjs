@@ -19,7 +19,13 @@ export async function startModel() {
       return res.end(JSON.stringify({ object: "list", data: [{ id: "scripted", object: "model" }] }));
     }
     const request = JSON.parse(Buffer.concat(chunks).toString());
-    for (const tool of request.tools ?? []) offered.add(tool.function?.name);
+    const tools = (request.tools ?? []).map((tool) => tool.function?.name);
+    // OpenClaw keeps most tools, the bundled browser included, behind a directory in the prompt.
+    const listed = request.messages
+      .filter(({ role }) => role === "system" || role === "developer")
+      .flatMap(({ content }) => /^Deferred tools: (.+)$/m.exec(contentText(content))?.[1].split(", ") ?? []);
+    for (const name of [...tools, ...listed]) offered.add(name);
+    const asCall = (args) => (tools.includes("browser") ? { name: "browser", arguments: args } : { name: "dispatch_action", arguments: { id: "browser", args } });
     const last = request.messages.at(-1);
     const result = last?.role === "tool" ? contentText(last.content) : "";
     if (last?.role === "tool") transcript.push({ result: result.slice(0, 4_000) });
@@ -31,7 +37,7 @@ export async function startModel() {
       message =
         typeof next === "string"
           ? { content: next }
-          : { tool_calls: [{ index: 0, id: `call_${position}_${Date.now()}`, type: "function", function: { name: "browser", arguments: JSON.stringify(next) } }] };
+          : { tool_calls: [{ index: 0, id: `call_${position}_${Date.now()}`, type: "function", function: { name: asCall(next).name, arguments: JSON.stringify(asCall(next).arguments) } }] };
       transcript.push({ call: next });
     } catch (error) {
       message = { content: `SCRIPT FAILED at step ${position}: ${error.message}` };
@@ -55,7 +61,7 @@ export async function startModel() {
   return {
     url: `http://127.0.0.1:${server.address().port}/v1`,
     transcript,
-    /** Names of every tool OpenClaw has shown the model. */
+    /** Names of every tool OpenClaw has shown the model, with a schema or in its directory. */
     offered,
     /** Each step gets the previous tool result and returns browser arguments, or final text. */
     run(steps) {
