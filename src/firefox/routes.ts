@@ -128,9 +128,7 @@ async function describeTab(tab: Tab, policy: SsrFPolicy) {
       error.name === "SsrFBlockedError" ? "navigation_blocked" : "navigation_check_failed",
   );
   return {
-    suggestedTargetId: tab.label ?? tab.tabId,
-    tabId: tab.tabId,
-    ...(tab.label ? { label: tab.label } : {}),
+    targetId: tab.targetId,
     // title() waits on the page's script thread, which a dialog or a busy page blocks.
     title: await Promise.race([
       tab.page.title().catch(() => ""),
@@ -139,8 +137,10 @@ async function describeTab(tab: Tab, policy: SsrFPolicy) {
     url: blocked ? "" : url,
     ...(blocked ? { urlUnavailableReason: blocked } : {}),
     ...(tab.crashed ? { crashed: true } : {}),
-    targetId: tab.targetId,
     type: "page",
+    suggestedTargetId: tab.label ?? tab.tabId,
+    tabId: tab.tabId,
+    ...(tab.label ? { label: tab.label } : {}),
   };
 }
 

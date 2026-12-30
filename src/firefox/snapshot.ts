@@ -31,7 +31,11 @@ async function readRedacted(
   timeout: number,
 ): Promise<{ text: string; sensitive: SensitiveSnapshotValues; maskedLinks: Set<string> }> {
   const root = scope.locator(selector || ":root").first();
-  const raw = await root.ariaSnapshot({ mode: "ai", timeout });
+  // Playwright wraps :root in a "document" line, which the bundled browser's snapshots do not have.
+  const raw = (await root.ariaSnapshot({ mode: "ai", timeout })).replace(
+    /^- document(?: \[[^\]]+\])*:\n([\s\S]*)$/,
+    (_all, body: string) => body.replace(/^ {2}/gm, ""),
+  );
   const sensitive = new SensitiveSnapshotValues();
   const maskedLinks = new Set<string>();
   const documents = [

@@ -148,6 +148,7 @@ export async function dispatchLocal(request: DispatchRequest): Promise<unknown> 
   }
   const details = asNullableRecord(body) ?? {};
   throw Object.assign(new Error(String(details.error ?? `HTTP ${status}`)), {
+    name: "BrowserServiceError", // as upstream names it
     status,
     ...(details.code ? { code: details.code } : {}),
     ...(details.reason ? { reason: details.reason } : {}),
